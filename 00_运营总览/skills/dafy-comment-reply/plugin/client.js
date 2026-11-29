@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
     const React = require("react");
     const { createElement: h, useCallback, useEffect, useState } = React;
-    const API = new URL("dafy-auto-reply/api", document.baseURI).pathname;
+    const API = new URL("dafy-auto-reply-v3/api", document.baseURI).pathname;
 
     const CSS_TAG = "dafy-auto-reply-toggle/section.css";
     const CSS = [
@@ -26,6 +26,13 @@ window.__ModuleLoader__.load({
       ".dar-switch.dar-checked{background:#2ecc71}",
       ".dar-knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}",
       ".dar-switch.dar-checked .dar-knob{left:23px}",
+      ".dar-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}",
+      ".dar-item{border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px}",
+      ".dar-meta{display:flex;justify-content:space-between;gap:10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:16px}",
+      ".dar-orig{color:var(--dsw-alias-label-tertiary);line-height:18px}",
+      ".dar-reply{line-height:20px;white-space:pre-wrap}",
+      ".dar-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);display:flex;gap:10px;flex-wrap:wrap}",
+      ".dar-a{color:var(--dsw-alias-brand-primary);text-decoration:none}",
     ];
     if (typeof document !== "undefined" && !document.querySelector(`style[data-tag="${CSS_TAG}"]`)) {
       const s = document.createElement("style");
@@ -36,6 +43,7 @@ window.__ModuleLoader__.load({
       const [enabled, setEnabled] = useState(true);
       const [watchCount, setWatchCount] = useState(0);
       const [lastSeen, setLastSeen] = useState(null);
+      const [replies, setReplies] = useState([]);
       const [loading, setLoading] = useState(true);
       const [busy, setBusy] = useState(false);
       const [err, setErr] = useState("");
@@ -48,6 +56,9 @@ window.__ModuleLoader__.load({
           const j = await r.json();
           if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
           setEnabled(!!j.enabled); setWatchCount(j.watchCount || 0); setLastSeen(j.lastSeen);
+          const rr = await fetch(`${API}/replies?limit=30`, { headers: { accept: "application/json" } });
+          const rj = await rr.json();
+          if (rr.ok && rj.ok) setReplies(rj.replies || []);
         } catch (e) { setErr(`读取失败：${e.message || e}`) } finally { setLoading(false) }
       }, []);
       useEffect(() => { load(); }, [load]);
@@ -85,6 +96,26 @@ window.__ModuleLoader__.load({
         ),
         err ? h("div", { className: "dar-err" }, err) : null,
         msg ? h("div", { className: "dar-hint" }, msg) : null,
+        h("div", { className: "dar-row", style: { display: "block" } },
+          h("div", { style: { fontWeight: 600, marginBottom: "8px" } }, `最近回复（${replies.length}）`),
+          replies.length === 0
+            ? h("div", { className: "dar-hint" }, loading ? "读取中…" : "还没有回复记录")
+            : h("div", { className: "dar-list" },
+                ...replies.map((r, i) => h("div", { className: "dar-item", key: (r.rpid || "") + i },
+                  h("div", { className: "dar-meta" },
+                    h("span", null, fmt(Math.floor((r.at || 0) / 1000))),
+                    h("span", null, r.bvid ? `BV ${r.bvid}` : ""),
+                  ),
+                  r.original ? h("div", { className: "dar-orig" }, `原评论：${r.original}`) : null,
+                  h("div", { className: "dar-reply" }, `回复：${r.text || ""}`),
+                  h("div", { className: "dar-sub" },
+                    r.rpid ? h("span", null, `rpid ${r.rpid}`) : null,
+                    r.visibility ? h("span", null, r.visibility === "public" ? "公开可见" : r.visibility) : null,
+                    r.bvid ? h("a", { className: "dar-a", href: `https://www.bilibili.com/video/${r.bvid}/#reply${r.rpid}`, target: "_blank", rel: "noreferrer" }, "打开") : null,
+                  ),
+                )),
+              ),
+        ),
       );
     }
 
