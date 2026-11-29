@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
     const React = require("react");
     const { createElement: h, useCallback, useEffect, useState } = React;
-    const API = new URL("dafy-fish-logs/api", document.baseURI).pathname;
+    const API = new URL("dafy-fish-logs-v2/api", document.baseURI).pathname;
 
     const TAG = "dafy-fish-logs/style.css";
     const CSS = [
@@ -54,6 +54,10 @@ window.__ModuleLoader__.load({
         h("h3", null, "养鱼 · 日志与数据"),
         h("div", { className: "hint" }, "只读展示 dsh-bili-whale 的状态、日记、额度和日志。"),
         h("div", { className: "grid" },
+          card("今日刷视频", d.daily.browsedToday ? `已刷 ${d.daily.wakeDeliveriesToday} 次` : "还没刷", d.daily.browsedToday ? "ok" : "bad"),
+          card("今日发评论", `${d.daily.commentsSentToday} 条`, d.daily.commentsSentToday > 0 ? "ok" : "bad"),
+          card("今日收到评论", `${d.daily.receivedToday} 条`),
+          card("今夜计划", d.daily.night.atText ? `${d.daily.night.atText}${d.daily.night.fired ? "（已执行）" : "（未执行）"}` : "—"),
           card("自动回复", d.auto.enabled ? "开" : "关", d.auto.enabled ? "ok" : "bad"),
           card("调度器状态", `${d.scheduler.status} · ${fmt(d.scheduler.lastTickAt)}`),
           card("评论水位", d.listen.lastSeen ? fmt(d.listen.lastSeen * 1000) : "—"),

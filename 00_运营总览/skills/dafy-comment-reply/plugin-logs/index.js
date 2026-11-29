@@ -36,6 +36,7 @@ function snapshot() {
   const listen = readJson(path.join(DSH, 'whale-listen.json'), {})
   const auto = readJson(path.join(DSH, 'whale-auto-reply.json'), {})
   const watch = readJson(path.join(DSH, 'whale-watch-videos.json'), { videos: [] })
+  const night = readJson(path.join(DSH, 'whale-night.json'), {})
   const delivery = readJson(path.join(DSH, 'whale-delivery.json'), { records: [] })
   const quota = readJson(path.join(BILI, 'quota.json'), { log: [] })
   const life = latestLife()
@@ -43,6 +44,13 @@ function snapshot() {
   const today = new Date().toLocaleDateString('sv-SE')
   const quotaToday = (quota.log || []).filter(x => String(x.at || '').slice(0, 10) === today)
   const records = Array.isArray(delivery.records) ? delivery.records : []
+  const dateOf = ts => { try { return new Date(Number(ts)).toLocaleDateString('sv-SE') } catch { return '' } }
+  const events = Array.isArray(lifeState.events) ? lifeState.events : []
+  const dayEvents = events.filter(e => dateOf(e.at) === today)
+  const sentToday = dayEvents.filter(e => e.kind === 'sent' && e.channel === 'comment')
+  const receivedToday = dayEvents.filter(e => e.kind === 'received')
+  const wakeDelivToday = records.filter(r => dateOf(r.startedAt ?? r.at ?? 0) === today && r.channel === 'wake')
+  const lastSent = sentToday.slice().sort((a, b) => Number(b.at) - Number(a.at))[0]
 
   const files = [
     path.join(DSH, 'bili-whale.config.json'),
@@ -73,6 +81,25 @@ function snapshot() {
     },
     listen: { lastSeen: listen.lastSeen ?? null, lastIds: Array.isArray(listen.lastIds) ? listen.lastIds.length : 0 },
     watchCount: Array.isArray(watch.videos) ? watch.videos.length : 0,
+    daily: {
+      date: today,
+      night: {
+        date: night.date ?? null,
+        wakes: night.wakes ?? 0,
+        fired: night.fired === true,
+        action: night.action ?? null,
+        atText: night.atText ?? null,
+        window: night.window ?? null,
+        wokeAt: night.wokeAt ?? null,
+      },
+      wakeDeliveriesToday: wakeDelivToday.length,
+      browsedToday: wakeDelivToday.length > 0,
+      commentsSentToday: quotaToday.length,
+      sentEventsToday: sentToday.length,
+      receivedToday: receivedToday.length,
+      lastSentAt: lastSent?.at ?? null,
+      lastSentText: lastSent?.text ?? '',
+    },
     delivery: { count: records.length, last: records.slice(-3).map(r => ({ at: r.startedAt ?? r.at ?? null, channel: r.channel, status: r.status, error: r.error ?? null })) },
     quota: { today: quotaToday.length, total: (quota.log || []).length, tail: (quota.log || []).slice(-8) },
     life: {
@@ -115,7 +142,7 @@ export default {
     const disposers = []
     disposers.push(ctx.webServer.register({
       kind: 'exact',
-      path: '/dafy-fish-logs/api/state',
+      path: '/dafy-fish-logs-v2/api/state',
       handler: async (req, res) => {
         if (!isLoopback(req)) { json(res, 403, { ok: false, error: '不受信任的访问来源' }); return }
         if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
