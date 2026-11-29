@@ -36,7 +36,7 @@ HELPERS = r"""
     } catch { return [] }
   }
   async function pullVideoComments(cfg, H) {
-    const vids = readWatchVideos().slice(0, 10)
+    const vids = readWatchVideos().slice(0, 50)
     const out = []
     for (const v of vids) {
       const aid = String(v.aid || '')

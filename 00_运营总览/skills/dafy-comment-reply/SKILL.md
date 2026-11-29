@@ -68,7 +68,7 @@ python scripts/patch_bili_whale_video_comments.py  # 视频底下所有新评论
 - **生效需要重启 DSH**（改的是插件运行代码）
 - **开关**：设置 → **鲸鲸 · 自动回复**（插件 `dafy-auto-reply-toggle`），可随时开/关，状态存 `~/.dsh/whale-auto-reply.json`
   - 关闭后只推进水位、不回复；重新打开不会补发关闭期间的历史评论
-- 视频监控列表：`~/.dsh/whale-watch-videos.json`（`[{bvid,aid,title}]`，最多取前 10 个）
+- 视频监控列表：`~/.dsh/whale-watch-videos.json`（`[{bvid,aid,title}]`，最多取前 50 个）
 - 轮询间隔：`listen.videoCommentIntervalSec`（默认 300 秒）
 - 首次启用前把 `~/.dsh/whale-listen.json` 的 `lastSeen` 推到当前，避免历史评论重发
 - 安全阀仍在：`--auto` 报备、插件写间隔 120 秒、每小时最多 12 条、线程最多 4 条/天 8 条、同一人 30 天只回一次
