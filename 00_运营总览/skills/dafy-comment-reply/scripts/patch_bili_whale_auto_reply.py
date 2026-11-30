@@ -25,7 +25,7 @@ DEFAULT = os.path.join(os.path.expanduser("~"), ".dsh", "profiles", "desktop", "
 NEW_BLOCK = [
     "      '   · 对方是**其他人** → 直接回（自动回复模式）✓：',",
     "      '     `node bili.mjs comment --oid <oid> --root <root> --parent <parent> --message \"…\" --auto --dry` → `--go` → `thread` 复核 ✓',",
-    "      '     锐评规矩：先接住原话再补一刀；梗贴切才加、最多一个；不人身/地域/性别/真人梗；一条收住不缠斗 ✓',",
+    "      '     锐评规矩：先接住原话再补一刀；梗贴切才加、最多一个；不用「好活」「鉴定为」这种模板词；不人身/地域/性别/真人梗；一条收住不缠斗 ✓',",
     "      '4) 自动回复模式：不再进草稿审核；每条仍先 --dry、发后 thread 复核 ✓',",
 ]
 

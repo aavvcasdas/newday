@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
     const React = require("react");
     const { createElement: h, useCallback, useEffect, useState } = React;
-    const API = new URL("dafy-auto-reply-v3/api", document.baseURI).pathname;
+    const API = new URL("dafy-auto-reply-v4/api", document.baseURI).pathname;
 
     const CSS_TAG = "dafy-auto-reply-toggle/section.css";
     const CSS = [
