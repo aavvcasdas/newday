@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
     const React = require("react");
     const { createElement: h, useCallback, useEffect, useState } = React;
-    const API = new URL("dafy-auto-reply-v4/api", document.baseURI).pathname;
+    const API = new URL("dafy-auto-reply-v5/api", document.baseURI).pathname;
 
     const CSS_TAG = "dafy-auto-reply-toggle/section.css";
     const CSS = [
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
       ".dar-actions{display:flex;gap:8px;align-items:center;margin-top:6px}",
       ".dar-btn{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground,#fff);border:none;border-radius:6px;height:30px;padding:0 12px;cursor:pointer}",
       ".dar-btn2{background:transparent;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}",
+      ".dar-input{width:64px;height:30px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);padding:0 8px;font:inherit}",
       ".dar-err{color:var(--dsw-alias-state-error-primary)}",
       ".dar-switch{position:relative;width:46px;height:26px;border-radius:999px;background:rgba(127,127,127,.3);cursor:pointer;transition:.2s}",
       ".dar-switch.dar-checked{background:#2ecc71}",
@@ -48,6 +49,9 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false);
       const [err, setErr] = useState("");
       const [msg, setMsg] = useState("");
+      const [count, setCount] = useState(5);
+      const [task, setTask] = useState(null);
+      const [taskBusy, setTaskBusy] = useState(false);
 
       const load = useCallback(async () => {
         setLoading(true); setErr("");
@@ -62,6 +66,29 @@ window.__ModuleLoader__.load({
         } catch (e) { setErr(`读取失败：${e.message || e}`) } finally { setLoading(false) }
       }, []);
       useEffect(() => { load(); }, [load]);
+
+      const loadTask = useCallback(async () => {
+        try {
+          const r = await fetch(`${API}/similar-task`, { headers: { accept: "application/json" } });
+          const j = await r.json();
+          if (r.ok && j.ok) setTask(j.task || null);
+        } catch {}
+      }, []);
+      useEffect(() => { loadTask(); const t = setInterval(loadTask, 5000); return () => clearInterval(t); }, [loadTask]);
+
+      const startTask = useCallback(async () => {
+        setTaskBusy(true); setErr(""); setMsg("");
+        try {
+          const r = await fetch(`${API}/similar-comment`, {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ count: Math.max(1, Math.min(20, Number(count) || 5)) }),
+          });
+          const j = await r.json();
+          if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+          setTask(j.task || null);
+          setMsg(`已开始：${j.task?.count || count} 个视频，内部 agent 正在读字幕并评论`);
+        } catch (e) { setErr(`启动失败：${e.message || e}`) } finally { setTaskBusy(false) }
+      }, [count]);
 
       const apply = useCallback(async (next) => {
         setBusy(true); setErr(""); setMsg("");
@@ -96,6 +123,30 @@ window.__ModuleLoader__.load({
         ),
         err ? h("div", { className: "dar-err" }, err) : null,
         msg ? h("div", { className: "dar-hint" }, msg) : null,
+        h("div", { className: "dar-row", style: { display: "block" } },
+          h("div", { style: { fontWeight: 600, marginBottom: "8px" } }, "同类视频评论"),
+          h("div", { className: "dar-actions" },
+            h("span", { className: "dar-hint" }, "数量"),
+            h("input", { className: "dar-input", type: "number", min: 1, max: 20, value: count, onChange: e => setCount(Math.max(1, Math.min(20, Number(e.target.value) || 1))) }),
+            h("button", { className: "dar-btn", onClick: startTask, disabled: taskBusy || task?.status === "running" || task?.status === "dispatched" }, taskBusy ? "启动中…" : "去评论"),
+            h("span", { className: "dar-hint" }, "按简介+字幕发顶层评论，1-20 条"),
+          ),
+          task ? h("div", { className: "dar-list", style: { marginTop: "8px" } },
+            h("div", { className: "dar-meta" },
+              h("span", null, `任务 ${task.status || ""}`),
+              h("span", null, `${task.results?.length || 0}/${task.count || 0} 已发`),
+            ),
+            ...(task.videos || []).map((v, i) => {
+              const r = (task.results || []).find(x => x.bvid === v.bvid);
+              return h("div", { className: "dar-item", key: v.bvid + i },
+                h("div", { className: "dar-meta" }, h("span", null, v.bvid), h("span", null, v.title || "")),
+                h("div", { className: "dar-reply" }, r ? `已发：${r.message || ""}` : "等待评论…"),
+                r?.rpid ? h("div", { className: "dar-sub" }, h("span", null, `rpid ${r.rpid}`)) : null,
+              );
+            }),
+            task.error ? h("div", { className: "dar-err" }, task.error) : null,
+          ) : null,
+        ),
         h("div", { className: "dar-row", style: { display: "block" } },
           h("div", { style: { fontWeight: 600, marginBottom: "8px" } }, `最近回复（${replies.length}）`),
           replies.length === 0
