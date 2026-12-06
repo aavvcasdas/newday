@@ -122,18 +122,21 @@ function updateTask(id, fn) {
   writeJson(TASK_FILE, t)
 }
 function makeTaskPrompt(task) {
+  let persona = ''
+  try { persona = fs.readFileSync(path.join(HOME, '.bili-ai', 'persona.md'), 'utf8').trim() } catch {}
   const lines = (task.videos || []).map((v, i) => `${i + 1}. ${v.bvid} oid=${v.aid} | ${v.title || ''}`).join('\n')
   return [
     `［同类视频评论按钮任务］taskId=${task.id}`,
+    persona ? `［人设］\n${persona}\n` : '',
     `请给下面 ${task.videos.length} 个「大肥鱼」同类视频各发一条**顶层评论**（不是回复别人的评论，也不要楼中楼）。`,
     '要求：',
     '1) 每个视频先用工具 bili_video_digest 读简介和字幕；',
-    '2) 根据读到的内容写 1-2 句自然、友善、不讽刺的评论，不要用「好活」「鉴定为」这类模板词；',
+    '2) 根据读到的内容写 1-2 句自然、友善、不讽刺的评论，必须带大肥鱼人设口吻，不要用「好活」「鉴定为」这类模板词；',
     '3) 每个视频只发一条，调用 bili_comment_reply：{oid, bvid, message, auto:true, taskId:"' + task.id + '"}；',
     '4) 全部处理完后调用 bili_comment_task_finish：{taskId:"' + task.id + '", status:"done"}。',
     '视频列表：',
     lines,
-  ].join('\n')
+  ].filter(Boolean).join('\n')
 }
 function json(res, code, data) {
   res.statusCode = code
@@ -169,7 +172,7 @@ export default {
       }))
     }
 
-    route('/dafy-auto-reply-v5/api/state', async (req, res) => {
+    route('/dafy-auto-reply-v6/api/state', async (req, res) => {
       if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
       const st = readState()
       const watch = readJson(WATCH_FILE, { videos: [] })
@@ -183,7 +186,7 @@ export default {
       })
     })
 
-    route('/dafy-auto-reply-v5/api/set', async (req, res) => {
+    route('/dafy-auto-reply-v6/api/set', async (req, res) => {
       if (req.method !== 'POST') { json(res, 405, { ok: false }); return }
       const body = JSON.parse((await readBody(req)) || '{}')
       if (typeof body.enabled !== 'boolean') { json(res, 400, { ok: false, error: 'enabled 须为布尔值' }); return }
@@ -191,14 +194,14 @@ export default {
       json(res, 200, { ok: true, enabled: body.enabled, stateFile: STATE_FILE })
     })
 
-    route('/dafy-auto-reply-v5/api/replies', async (req, res) => {
+    route('/dafy-auto-reply-v6/api/replies', async (req, res) => {
       if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
       const limit = Math.max(1, Math.min(100, Number(new URL(req.url, 'http://x').searchParams.get('limit') || 30)))
       json(res, 200, { ok: true, replies: recentReplies(limit) })
     })
 
     // ── 页面按钮：选 N 个同类视频，交给内部 agent 读字幕+发顶层评论 ──
-    route('/dafy-auto-reply-v5/api/similar-comment', async (req, res) => {
+    route('/dafy-auto-reply-v6/api/similar-comment', async (req, res) => {
       if (req.method !== 'POST') { json(res, 405, { ok: false }); return }
       const body = JSON.parse((await readBody(req)) || '{}')
       const count = Math.max(1, Math.min(20, Math.floor(Number(body.count) || 5)))
@@ -230,7 +233,7 @@ export default {
       }
     })
 
-    route('/dafy-auto-reply-v5/api/similar-task', async (req, res) => {
+    route('/dafy-auto-reply-v6/api/similar-task', async (req, res) => {
       if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
       json(res, 200, { ok: true, task: readJson(TASK_FILE, null) })
     })
