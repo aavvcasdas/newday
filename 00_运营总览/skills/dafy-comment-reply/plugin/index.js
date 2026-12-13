@@ -33,6 +33,20 @@ function runBili(args, timeoutMs = 120000) {
   })
 }
 
+function runRefreshWatch() {
+  const script = path.join(BILI_ROOT, '..', 'dafy-auto-reply-toggle', 'refresh-watch.mjs')
+  return new Promise((resolve) => {
+    execFile('node', [script], {
+      cwd: BILI_ROOT, timeout: 180000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8',
+      env: { ...process.env, BILI_ROOT },
+    }, (err, stdout, stderr) => {
+      let summary = null
+      try { summary = JSON.parse(String(stdout || '').trim().split('\n').pop()) } catch {}
+      resolve({ ok: !err && !!summary, summary, stdout: String(stdout || ''), stderr: String(stderr || '') })
+    })
+  })
+}
+
 function readJson(p, fallback) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')) } catch { return fallback }
 }
@@ -172,7 +186,7 @@ export default {
       }))
     }
 
-    route('/dafy-auto-reply-v6/api/state', async (req, res) => {
+    route('/dafy-auto-reply-v8/api/state', async (req, res) => {
       if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
       const st = readState()
       const watch = readJson(WATCH_FILE, { videos: [] })
@@ -186,7 +200,7 @@ export default {
       })
     })
 
-    route('/dafy-auto-reply-v6/api/set', async (req, res) => {
+    route('/dafy-auto-reply-v8/api/set', async (req, res) => {
       if (req.method !== 'POST') { json(res, 405, { ok: false }); return }
       const body = JSON.parse((await readBody(req)) || '{}')
       if (typeof body.enabled !== 'boolean') { json(res, 400, { ok: false, error: 'enabled 须为布尔值' }); return }
@@ -194,14 +208,21 @@ export default {
       json(res, 200, { ok: true, enabled: body.enabled, stateFile: STATE_FILE })
     })
 
-    route('/dafy-auto-reply-v6/api/replies', async (req, res) => {
+    route('/dafy-auto-reply-v8/api/refresh-watch', async (req, res) => {
+      if (req.method !== 'POST') { json(res, 405, { ok: false }); return }
+      const r = await runRefreshWatch()
+      if (!r.ok) { json(res, 500, { ok: false, error: r.stderr.slice(-500) || '刷新失败' }); return }
+      json(res, 200, { ok: true, summary: r.summary })
+    })
+
+    route('/dafy-auto-reply-v8/api/replies', async (req, res) => {
       if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
       const limit = Math.max(1, Math.min(100, Number(new URL(req.url, 'http://x').searchParams.get('limit') || 30)))
       json(res, 200, { ok: true, replies: recentReplies(limit) })
     })
 
     // ── 页面按钮：选 N 个同类视频，交给内部 agent 读字幕+发顶层评论 ──
-    route('/dafy-auto-reply-v6/api/similar-comment', async (req, res) => {
+    route('/dafy-auto-reply-v8/api/similar-comment', async (req, res) => {
       if (req.method !== 'POST') { json(res, 405, { ok: false }); return }
       const body = JSON.parse((await readBody(req)) || '{}')
       const count = Math.max(1, Math.min(20, Math.floor(Number(body.count) || 5)))
@@ -233,7 +254,7 @@ export default {
       }
     })
 
-    route('/dafy-auto-reply-v6/api/similar-task', async (req, res) => {
+    route('/dafy-auto-reply-v8/api/similar-task', async (req, res) => {
       if (req.method !== 'GET') { json(res, 405, { ok: false }); return }
       json(res, 200, { ok: true, task: readJson(TASK_FILE, null) })
     })
@@ -348,6 +369,12 @@ export default {
         },
       }), 'dafy-auto-reply: bili_comment_task_finish')
     }
+
+    // 每 6 小时自动扫一次自己的新视频，补进监控列表
+    ctx.effect(() => {
+      const t = setInterval(() => { runRefreshWatch().catch(() => {}) }, 6 * 60 * 60 * 1000)
+      return () => clearInterval(t)
+    }, 'dafy-auto-reply: watch-refresh')
 
     if (typeof ctx.on === 'function') {
       ctx.on('dispose', () => { for (const d of disposers) { try { d() } catch {} } })

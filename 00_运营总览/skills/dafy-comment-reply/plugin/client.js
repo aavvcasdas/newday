@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
     const React = require("react");
     const { createElement: h, useCallback, useEffect, useState } = React;
-    const API = new URL("dafy-auto-reply-v6/api", document.baseURI).pathname;
+    const API = new URL("dafy-auto-reply-v8/api", document.baseURI).pathname;
 
     const CSS_TAG = "dafy-auto-reply-toggle/section.css";
     const CSS = [
@@ -52,6 +52,7 @@ window.__ModuleLoader__.load({
       const [count, setCount] = useState(5);
       const [task, setTask] = useState(null);
       const [taskBusy, setTaskBusy] = useState(false);
+      const [refreshBusy, setRefreshBusy] = useState(false);
 
       const load = useCallback(async () => {
         setLoading(true); setErr("");
@@ -90,6 +91,17 @@ window.__ModuleLoader__.load({
         } catch (e) { setErr(`启动失败：${e.message || e}`) } finally { setTaskBusy(false) }
       }, [count]);
 
+      const refreshWatch = useCallback(async () => {
+        setRefreshBusy(true); setErr(""); setMsg("");
+        try {
+          const r = await fetch(`${API}/refresh-watch`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+          const j = await r.json();
+          if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+          setMsg(`已刷新：新增 ${j.summary?.added ?? 0} 个视频，监控共 ${j.summary?.watchCount ?? "?"} 个`);
+          load();
+        } catch (e) { setErr(`刷新失败：${e.message || e}`) } finally { setRefreshBusy(false) }
+      }, [load]);
+
       const apply = useCallback(async (next) => {
         setBusy(true); setErr(""); setMsg("");
         try {
@@ -119,6 +131,7 @@ window.__ModuleLoader__.load({
         ),
         h("div", { className: "dar-actions" },
           h("button", { className: "dar-btn dar-btn2", onClick: load, disabled: busy }, "刷新"),
+          h("button", { className: "dar-btn dar-btn2", onClick: refreshWatch, disabled: refreshBusy }, refreshBusy ? "刷新中…" : "刷新视频"),
           h("span", { className: "dar-hint" }, "调度器每 60 秒读一次开关，改完立即生效（首次装插件需重启 DSH）。"),
         ),
         err ? h("div", { className: "dar-err" }, err) : null,
